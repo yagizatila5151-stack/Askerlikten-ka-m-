@@ -1,0 +1,106 @@
+p// dokunmatikHareket.js
+pc.registerScript('dokunmatikHareket', function(app) {
+    var DokunmatikHareket = function(entity) {
+        this.entity = entity;
+        this.touchStartPos = new pc.Vec2();
+        this.moveDir = new pc.Vec3();
+    };
+
+    DokunmatikHareket.prototype.initialize = function() {
+        if (app.touch) {
+            app.touch.on(pc.EVENT_TOUCHSTART, this.onTouchStart, this);
+            app.touch.on(pc.EVENT_TOUCHMOVE, this.onTouchMove, this);
+            app.touch.on(pc.EVENT_TOUCHEND, this.onTouchEnd, this);
+        }
+    };
+
+    DokunmatikHareket.prototype.onTouchStart = function(e) {
+        // Ekrana ilk dokunulan yer (Sanal Joystick merkezi olur)
+        this.touchStartPos.set(e.touches[0].x, e.touches[0].y);
+    };
+
+    DokunmatikHareket.prototype.onTouchMove = function(e) {
+        var oyuncuScript = this.entity.script.oyuncuDurumlari;
+        var touchPos = e.touches[0];
+        
+        // Parmağın ilk dokunulan yerden ne kadar uzaklaştığını hesapla
+        var dx = touchPos.x - this.touchStartPos.x;
+        var dy = touchPos.y - this.touchStartPos.y;
+
+        // Yönü belirle ve oyuncuyu hareket ettir
+        this.moveDir.set(dx, 0, dy).normalize();
+        this.entity.translateLocal(this.moveDir.x * oyuncuScript.hiz * 0.02, 0, this.moveDir.z * oyuncuScript.hiz * 0.02);
+    };
+
+    DokunmatikHareket.prototype.onTouchEnd = function(e) {
+        // Parmak kalkınca hareketi durdur
+        this.moveDir.set(0, 0, 0);
+    };
+
+    return DokunmatikHareket;
+});// guvenliAlan.js
+pc.registerScript('guvenliAlan', function(app) {
+    var GuvenliAlan = function(entity) {
+        this.entity = entity;
+    };
+
+    GuvenliAlan.prototype.initialize = function() {
+        // Oyuncu alana girdiğinde
+        this.entity.collision.on('triggerenter', this.alanaGirdi, this);
+        // Oyuncu alandan çıktığında
+        this.entity.collision.on('triggerleave', this.alandanCikti, this);
+    };
+
+    GuvenliAlan.prototype.alanaGirdi = function(result) {
+        if (result.name === 'Oyuncu') {
+            var oyuncuScript = result.script.oyuncuDurumlari;
+            oyuncuScript.guvenliAlandaMi = true;
+            oyuncuScript.hiz = 10; // Muhittin abinin döneri enerji verdi, hızlandık!
+            console.log("Muhittin Abinin dükkandasın! Güvendesin ve dönerler bedava!");
+        }
+    };
+
+    GuvenliAlan.prototype.alandanCikti = function(result) {
+        if (result.name === 'Oyuncu') {
+            var oyuncuScript = result.script.oyuncuDurumlari;
+            oyuncuScript.guvenliAlandaMi = false;
+            // 5 saniye sonra dönerin etkisi geçsin, hız normale dönsün
+            setTimeout(function() {
+                oyuncuScript.hiz = 5;
+            }, 5000);
+        }
+    };
+
+    return GuvenliAlan;
+});// komutanAI.js
+pc.registerScript('komutanAI', function(app) {
+    var KomutanAI = function(entity) {
+        this.entity = entity;
+        this.komutanHizi = 4.5;
+    };
+
+    KomutanAI.prototype.update = function(dt) {
+        var oyuncu = app.root.findByName('Oyuncu');
+        var oyuncuScript = oyuncu.script.oyuncuDurumlari;
+
+        // Oyuncu güvenli alanda DEĞİLSE kovala
+        if (!oyuncuScript.guvenliAlandaMi) {
+            // Oyuncuya doğru bak ve ilerle
+            this.entity.lookAt(oyuncu.getPosition());
+            this.entity.translateLocal(0, 0, -this.komutanHizi * dt);
+            
+            // Yakalanma kontrolü
+            var mesafe = this.entity.getPosition().distance(oyuncu.getPosition());
+            if (mesafe < 1.5) {
+                console.log("Komutana yakalandın! Disipline gidiyorsun!");
+                // Buraya oyun bitti (Game Over) ekranı gelecek
+            }
+        } else {
+            // Oyuncu güvenli alandaysa komutan dükkanın sınırında bekler, içeri giremez
+            this.entity.lookAt(oyuncu.getPosition());
+            console.log("Komutan: Muhittin usta, çıkar şu askeri dışarı!");
+        }
+    };
+
+    return KomutanAI;
+});DokunmatikHareket.prototype.onTouchEnd
